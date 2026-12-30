@@ -266,8 +266,25 @@
       return;
     }
 
-    // Check CPU action
-    const delay = room.phase === "auction_open" ? 950 : 700;
+    // Natural human-like CPU pacing (slower while humans are still active in open auction)
+    let delay = 1600 + Math.random() * 700;
+    if (room.phase === "auction_open" && room.auction) {
+      const openSec = (room.settings && room.settings.openSec) || 8;
+      const anyHumanActive = room.order.some(pid => {
+        const p = room.players[pid];
+        return p && !p.isCpu && !room.auction.passed[pid];
+      });
+      if (anyHumanActive) {
+        delay = Math.min(openSec * 520, 2400 + Math.random() * 1400);
+      } else {
+        delay = 1100 + Math.random() * 500;
+      }
+    } else if (room.phase === "auction_once" || room.phase === "auction_fixed_set" || room.phase === "auction_fixed_buy") {
+      delay = 1700 + Math.random() * 800;
+    } else if (room.phase === "auction_hidden") {
+      delay = 1200 + Math.random() * 800;
+    }
+
     cpuTimer = setTimeout(() => {
       if (!room || !isHost()) return;
       if (room.phase === "auction_open" && room.auction && Date.now() >= room.auction.endAt) {
@@ -278,7 +295,7 @@
         const res = E.stepCpu(r, Date.now());
         return res.changed ? res.room : undefined;
       });
-    }, delay);
+    }, Math.round(delay));
   }
 
   // Lightweight live countdown bar updater (does NOT rebuild full DOM!)
