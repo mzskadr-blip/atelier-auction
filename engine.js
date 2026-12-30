@@ -197,6 +197,20 @@
       r.auction.passed = r.auction.passed || {};
       r.auction.bids = r.auction.bids || {};
     }
+    if (r.lastResult) {
+      r.lastResult.cards = toArr(r.lastResult.cards);
+      if (r.lastResult.revealedBids) {
+        r.lastResult.revealedBids = toArr(r.lastResult.revealedBids);
+      }
+    }
+    if (r.roundSummary) {
+      r.roundSummary.ranking = toArr(r.roundSummary.ranking);
+      r.roundSummary.payouts = toArr(r.roundSummary.payouts).map(p => {
+        if (!p) return p;
+        p.soldCards = toArr(p.soldCards);
+        return p;
+      });
+    }
     return r;
   }
 

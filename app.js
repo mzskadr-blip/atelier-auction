@@ -43,10 +43,7 @@
   }
 
   function genRoomCode() {
-    const chars = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
-    let s = "";
-    for (let i = 0; i < 4; i++) s += chars[Math.floor(Math.random() * chars.length)];
-    return s;
+    return String(Math.floor(1000 + Math.random() * 9000));
   }
 
   let myId = localStorage.getItem(LS_PID);
@@ -341,10 +338,17 @@
   async function joinOnlineRoom(codeInput, nameInput) {
     if (!db) { showToast("オンライン接続が利用できません"); return; }
     const code = (codeInput || "").trim().toUpperCase().replace(/[^A-Z0-9]/g, "");
-    if (code.length < 4) { showToast("4文字の部屋コードを入力してください"); return; }
+    if (code.length < 4) { showToast("4桁の部屋コードを入力してください"); return; }
     const name = saveName(nameInput);
     const snap = await db.ref(roomPath(code)).once("value");
-    if (!snap.exists()) { showToast("部屋「" + code + "」が見つかりません"); return; }
+    if (!snap.exists()) {
+      if (localStorage.getItem(LS_ROOM) === code) {
+        localStorage.removeItem(LS_ROOM);
+        render();
+      }
+      showToast("部屋「" + code + "」が見つかりません");
+      return;
+    }
     const existing = E.normalizeRoom(snap.val());
 
     // Already in room -> reconnect
@@ -563,7 +567,7 @@
 
       <div class="panel">
         <label class="field-label" for="inp-name">あなたの画商名（ニックネーム）</label>
-        <input id="inp-name" class="input" type="text" maxlength="14" placeholder="例：みさき" value="${esc(myName)}">
+        <input id="inp-name" class="input" type="text" maxlength="14" placeholder="ニックネームを入力してね" value="${esc(myName)}">
 
         ${inviteCode ? `
           <div class="mt-12" style="padding:10px;background:#fffbeb;border:1.5px solid var(--gold);border-radius:11px;">
@@ -579,15 +583,21 @@
         <div class="divider">または部屋コードで参加</div>
 
         <div class="row">
-          <input id="inp-code" class="input" type="text" maxlength="6" placeholder="部屋コード（4文字）" value="${esc(inviteCode)}" style="text-transform:uppercase;letter-spacing:0.15em;font-weight:800;">
+          <input id="inp-code" class="input" type="tel" inputmode="numeric" pattern="[0-9]*" maxlength="4" placeholder="部屋コード（数字4桁）" value="${esc(inviteCode)}" style="letter-spacing:0.2em;font-weight:800;">
           <button class="btn btn-velvet btn-sm" id="btn-join-room" style="padding:12px 18px;white-space:nowrap;">参加</button>
         </div>
 
         <div class="divider">1人で今すぐ遊ぶ（4人戦 / CPU×3）</div>
 
         <div class="mode-grid" style="margin:0;">
-          <button class="btn btn-outline" id="btn-solo-4" style="font-size:12px;padding:10px 6px;">🖼️ 有名画家モード<br><small style="font-weight:500;">巨匠の名画70点</small></button>
-          <button class="btn btn-outline" id="btn-solo-gahaku" style="font-size:12px;padding:10px 6px;border-color:var(--gold);background:#fffbeb;">🖍️ 新人画伯モード<br><small style="font-weight:500;">5人の画伯アート</small></button>
+          <button class="btn btn-outline" id="btn-solo-4" style="flex-direction:column;gap:2px;font-size:12.5px;padding:10px 6px;">
+            <span style="white-space:nowrap;">🖼️ 有名画家モード</span>
+            <small style="font-weight:500;font-size:10.5px;color:var(--ink-muted);">巨匠の名画70点</small>
+          </button>
+          <button class="btn btn-outline" id="btn-solo-gahaku" style="flex-direction:column;gap:2px;font-size:12.5px;padding:10px 6px;border-color:var(--gold);background:#fffbeb;">
+            <span style="white-space:nowrap;">🖍️ 新人画伯モード</span>
+            <small style="font-weight:500;font-size:10.5px;color:var(--ink-muted);">5人の画伯アート</small>
+          </button>
         </div>
       </div>
 
@@ -1329,9 +1339,10 @@
             </tr>
           </thead>
           <tbody>
-            ${sum.payouts.map(p => {
-              const chips = p.soldCards.length
-                ? p.soldCards.map(sc => {
+            ${E.toArr(sum.payouts).map(p => {
+              const sold = E.toArr(p.soldCards);
+              const chips = sold.length
+                ? sold.map(sc => {
                     const a = getArtist(sc.card.artist);
                     return `<span class="bought-dot" style="background:${a.color};margin:1px;opacity:${sc.value > 0 ? 1 : 0.4};">${a.emoji}${sc.value}</span>`;
                   }).join("")
@@ -1602,11 +1613,15 @@
           if (card.artist === room.auction.cards[0].artist && card.type !== "double") {
             sfxTap();
             saveRoomState(E.doubleSelfChoice(room, myId, cid, Date.now()));
+          } else {
+            showToast("光っているカード（同じ画家の✨ダブル以外）を選んでね");
           }
         } else if (isDoubleOffer) {
           if (card.artist === room.auction.cards[0].artist && card.type !== "double") {
             sfxTap();
             saveRoomState(E.doubleOfferChoice(room, myId, cid, Date.now()));
+          } else {
+            showToast("光っているカード（同じ画家の✨ダブル以外）を選んでね");
           }
         } else {
           lightboxCard = card;
